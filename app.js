@@ -78,7 +78,7 @@
       '<div class="f-city">' + (origin === 'ALL' || origin === 'STAR' ? '<span class="from">' + esc(r.from) + '</span> ' : '') + esc(r.name) + ' <span class="f-code">' + r.d + '</span></div>' +
       '<div class="f-sub">' + esc(carriersShort(r)) + ' · ' + dayText(r) + '</div>' +
       (off.length ? '<div class="badge-card">' + off.map(mdw).join(', ') + '엔 안 떠요</div>' : '') + '</div></div>' +
-      '<div class="f-right"><div class="f-price-col">' + (hasPrice(r) ? paxPair(r.price, 'f-price') + '<div class="f-unit">' + md(pa) + '~' + md(pb) + '</div>' : '<div class="f-unit">가격 확인 전</div>') + '</div>' + starBtn(r) + '</div></div>' +
+      '<div class="f-right"><div class="f-price-col">' + (hasPrice(r) ? paxPair(r.price, 'f-price') + '<div class="f-unit">' + md(pa) + '~' + md(pb) + '</div>' : '<div class="f-unit">' + (r.noPrice ? '자동 조회 안 됨' : '가격 확인 전') + '</div>') + '</div>' + starBtn(r) + '</div></div>' +
       '<div class="f-detail">' +
       (r.al.length ? '<div>운항 확인: ' + esc(r.al.join(', ')) + '</div>' : '') +
       (r.al2.length ? '<div>추가 확인 필요: ' + esc(r.al2.join(', ')) + '</div>' : '') +
@@ -140,6 +140,8 @@
   } else $('heroBest').innerHTML = '<div class="hero-label">아직 확인한 가격이 없습니다</div>';
   $('heroMeta').textContent = '노선: ' + D.routesAsOf;
   $('routesNote').textContent = D.routesNote;
+  $('refreshInfo').textContent = P.at ? '최근 가격 조회 ' + mdw(P.at) + (P.left != null ? ' · 남은 횟수 ' + P.left + '회' : '') : '아직 자동 조회한 가격이 없습니다';
+  $('refreshLink').href = D.updateUrl;
 
   /* ---- 유류 / 특가 / 하단 ---- */
   const F = D.fuel;

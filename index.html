@@ -461,6 +461,8 @@
     border: 0; border-radius: var(--radius-part); background: var(--fill); color: var(--text); font: inherit; font-size: 16px;
   }
   .date-info { margin: 8px 0 14px; font-size: 13px; color: var(--quiet); }
+  .refresh { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; font-size: 12px; color: var(--quiet); line-height: 1.5; }
+  .refresh .f-link-btn { flex-shrink: 0; background: var(--fill); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
   .chip {
     appearance: none; border: 0; border-radius: 999px; min-height: 40px; padding: 0 13px; cursor: pointer;
@@ -513,6 +515,10 @@
       <label>오는 날<input type="date" id="ret"></label>
     </div>
     <p class="date-info" id="dateInfo" aria-live="polite"></p>
+    <div class="refresh">
+      <span id="refreshInfo"></span>
+      <a class="f-link-btn sub" id="refreshLink" target="_blank" rel="noopener noreferrer">가격 새로 조회</a>
+    </div>
     <div class="chips" id="originChips" role="group" aria-label="출발 공항"></div>
     <div class="flight-list" id="routeList"></div>
     <p class="note" id="routesNote"></p>

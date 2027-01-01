@@ -2,11 +2,13 @@
 
 서버 없이 동작하는 정적 웹앱(PWA)입니다. 노선, 운항 요일, 가격은 모두 `data.js`에 있습니다.
 
-## 가격 자동 갱신
-매일 08:37(KST)에 GitHub Actions가 `scripts/update-prices.mjs`를 실행해 `prices.js`를 새로 만들고 사이트를 배포합니다.
-저장소 Settings → Secrets and variables → Actions에 아래 키를 넣습니다. 하나만 넣어도 됩니다.
-- `TRAVELPAYOUTS_TOKEN`: 매일 조회. 다른 사람들이 최근 검색한 결과에서 뽑은 가격
-- `SERPAPI_KEY`: 7일에 한 번 조회. 앞으로 75일 동안의 날짜별 3박4일 직항 구글 항공권 가격 (월 최대 215회)
+## 가격 새로 조회하기
+원할 때만 조회합니다. 앱의 **가격 새로 조회** 버튼을 누르거나 Actions → "가격 갱신과 배포" → **Run workflow**를 누르고 출발 공항을 고릅니다.
+조회가 끝나면 `prices.js`가 바뀌고 사이트가 다시 배포됩니다. 남은 횟수가 모자라면 조회하지 않고 멈춥니다.
+
+저장소 Settings → Secrets and variables → Actions에 키를 넣습니다. 하나만 넣어도 됩니다.
+- `SERPAPI_KEY`: 앞으로 75일 동안의 날짜별 3박4일 직항 구글 항공권 가격. 노선 하나에 1회 사용 (무료 월 250회)
+- `TRAVELPAYOUTS_TOKEN`: 다른 사람들이 최근 검색한 결과에서 뽑은 가격
 
 키는 이 파일이나 코드에 적지 마세요.
 

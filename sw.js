@@ -5,7 +5,7 @@
  * 네트워크 우선이라 data.js 만 고칠 때는 버전을 올리지 않아도 됩니다.
  */
 const PREFIX = 'japan-flights-';
-const CACHE = PREFIX + 'v2';
+const CACHE = PREFIX + 'v3';
 const SHELL = [
   './',
   './index.html',

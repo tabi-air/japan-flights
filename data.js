@@ -6,6 +6,7 @@
  *   al2     : 공개 노선 데이터셋에만 있는 항공사 (예약처에서 한 번 더 확인)
  *   days    : 매일 뜨지 않는 노선의 운항 요일. 없으면 매일, '?'는 요일 미확인
  *   note    : 참고 메모
+ *   noPrice : 구글 항공권에 가격이 없는 노선 (자동 조회에서 뺌)
  *   price   : 성인 1인 왕복 총액(원). 확인했을 때만 적기. TOP 5 순위는 자동 계산
  *   priceBy : 그 가격의 항공사,  detail: 시간 등 설명,  bag: 위탁수하물(확인했을 때만)
  *   depart/ret : 가격을 확인한 날짜가 아래 기본 날짜와 다를 때만 적기
@@ -18,6 +19,7 @@ window.FLIGHT_DATA = {
   routesAsOf: '2027년 1월 운항 기준 · 2027-01-01 확인',
   routesNote: '정기편과 요일이 고정된 겨울 운항편입니다. 여행사 전세기(인천~도쿠시마, 인천~야마구치우베)와 1월에 쉬는 노선(청주~이바라키, 이스타항공 인천~도쿠시마)은 뺐습니다.',
 
+  updateUrl: 'https://github.com/tabi-air/japan-flights/actions/workflows/update.yml',
   origins: { ICN: '인천', GMP: '김포', CJJ: '청주' },
   regions: ['간토', '간사이', '주부', '규슈', '오키나와', '홋카이도', '도호쿠', '주고쿠·시코쿠'],
   // 공항: [이름, 지역, 트립닷컴 도시 코드]
@@ -72,18 +74,18 @@ window.FLIGHT_DATA = {
     { o: 'GMP', d: 'KIX', al: ['대한항공', '제주항공', '피치항공'] },
     { o: 'GMP', d: 'NGO', al: [], al2: ['피치항공'], days: '?' },
     /* 청주 */
-    { o: 'CJJ', d: 'NRT', al: ['에어로케이'] },
+    { o: 'CJJ', d: 'NRT', al: ['에어로케이'], noPrice: true },
     { o: 'CJJ', d: 'KIX', al: ['에어로케이', '트리니티항공'] },
-    { o: 'CJJ', d: 'UKB', al: ['에어로케이'], days: '화목토일' },
-    { o: 'CJJ', d: 'NGO', al: ['에어로케이'] },
+    { o: 'CJJ', d: 'UKB', al: ['에어로케이'], days: '화목토일', noPrice: true },
+    { o: 'CJJ', d: 'NGO', al: ['에어로케이'], noPrice: true },
     { o: 'CJJ', d: 'FUK', al: ['에어로케이', '트리니티항공'] },
-    { o: 'CJJ', d: 'KKJ', al: ['에어로케이'] },
-    { o: 'CJJ', d: 'KMJ', al: ['에어로케이'], days: '월수금' },
-    { o: 'CJJ', d: 'OKA', al: ['에어로케이'] },
-    { o: 'CJJ', d: 'CTS', al: ['에어로케이'] },
-    { o: 'CJJ', d: 'OBO', al: ['에어로케이'], days: '월수금일', note: '1/1~3/1 운항.' },
-    { o: 'CJJ', d: 'HIJ', al: ['에어로케이'], days: '월화목금토일' },
-    { o: 'CJJ', d: 'MYJ', al: ['에어로케이'], days: '화목토', note: '1/2 신규 취항.' }
+    { o: 'CJJ', d: 'KKJ', al: ['에어로케이'], noPrice: true },
+    { o: 'CJJ', d: 'KMJ', al: ['에어로케이'], days: '월수금', noPrice: true },
+    { o: 'CJJ', d: 'OKA', al: ['에어로케이'], noPrice: true },
+    { o: 'CJJ', d: 'CTS', al: ['에어로케이'], noPrice: true },
+    { o: 'CJJ', d: 'OBO', al: ['에어로케이'], days: '월수금일', note: '1/1~3/1 운항.', noPrice: true },
+    { o: 'CJJ', d: 'HIJ', al: ['에어로케이'], days: '월화목금토일', noPrice: true },
+    { o: 'CJJ', d: 'MYJ', al: ['에어로케이'], days: '화목토', note: '1/2 신규 취항.', noPrice: true }
   ],
 
   fuel: {

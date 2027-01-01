@@ -1,8 +1,20 @@
 name: 가격 갱신과 배포
 on:
-  schedule:
-    - cron: '37 23 * * *'   # 매일 08:37 KST
   workflow_dispatch:
+    inputs:
+      origin:
+        description: 어디 출발 가격을 새로 조회할까요?
+        type: choice
+        default: 전체 (33회 사용)
+        options:
+          - 전체 (33회 사용)
+          - 인천 (28회 사용)
+          - 김포 (3회 사용)
+          - 청주 (2회 사용)
+      routes:
+        description: 특정 노선만 조회 (선택, 예 ICN-FUK,ICN-KIX). 적으면 위 선택은 무시
+        type: string
+        default: ''
   push:
     branches: [main]
 permissions:
@@ -30,6 +42,8 @@ jobs:
         env:
           TRAVELPAYOUTS_TOKEN: ${{ secrets.TRAVELPAYOUTS_TOKEN }}
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+          ORIGIN: ${{ startsWith(inputs.origin, '인천') && 'ICN' || startsWith(inputs.origin, '김포') && 'GMP' || startsWith(inputs.origin, '청주') && 'CJJ' || '' }}
+          ROUTES: ${{ inputs.routes }}
         run: node scripts/update-prices.mjs
       - name: 바뀐 가격 저장
         if: github.event_name != 'push'
@@ -52,5 +66,5 @@ jobs:
       - name: 조회 실패 알리기
         if: steps.prices.outcome == 'failure'
         run: |
-          echo '::error::가격 조회에 실패한 노선이 많습니다. 가격 조회 단계의 로그를 확인하세요.'
+          echo '::error::가격을 제대로 조회하지 못했습니다. 위의 요약이나 가격 조회 단계의 로그를 확인하세요.'
           exit 1
