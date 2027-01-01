@@ -1,0 +1,102 @@
+// 노선별 왕복 직항 가격을 조회해 prices.js 를 만듭니다. (Node 20 이상, 설치할 패키지 없음)
+//   TRAVELPAYOUTS_TOKEN : 매일. 최근 검색에서 나온 이번 달·다음 달 최저가 (캐시 가격)
+//   SERPAPI_KEY         : 7일에 한 번. 앞으로 75일 동안의 날짜별 3박4일 구글 항공권 가격
+// 키는 둘 중 하나만 있어도 됩니다. 둘 다 있으면 노선마다 SerpApi 가격을 먼저 씁니다.
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const ROOT = new URL('../', import.meta.url);
+const TP = process.env.TRAVELPAYOUTS_TOKEN, SERP = process.env.SERPAPI_KEY;
+const TP_URL = process.env.TP_URL || 'https://api.travelpayouts.com/aviasales/v3/prices_for_dates';
+const SERP_URL = process.env.SERP_URL || 'https://serpapi.com/search.json';
+const now = process.env.NOW ? new Date(process.env.NOW) : new Date();
+const today = new Date(now.getTime() + 9 * 36e5).toISOString().slice(0, 10); // 한국 날짜
+
+const AIRLINE = { KE: '대한항공', OZ: '아시아나항공', LJ: '진에어', RS: '에어서울', BX: '에어부산', '7C': '제주항공', TW: '트리니티항공', ZE: '이스타항공', RF: '에어로케이', WE: '파라타항공', YP: '에어프레미아', ZG: '집에어', MM: '피치항공', JL: '일본항공', NH: '전일본공수', ET: '에티오피아항공' };
+const load = (f, k) => { const w = {}; try { vm.runInNewContext(fs.readFileSync(new URL(f, ROOT), 'utf8'), { window: w }); } catch (e) { if (e.code !== 'ENOENT') throw e; } return w[k]; };
+const routes = load('data.js', 'FLIGHT_DATA').routes;
+const old = load('prices.js', 'FLIGHT_PRICES') || { serpAt: null, tp: {}, serp: {} };
+
+const addDays = (s, n) => new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+const weekday = s => '일월화수목금토'[new Date(s + 'T00:00:00Z').getUTCDay()];
+
+async function getJson(base, params) {
+  const url = base + '?' + new URLSearchParams(params);
+  for (let i = 0; ; i++) {
+    const res = await fetch(url, { signal: AbortSignal.timeout(60000) }).catch(e => ({ ok: false, status: e.name }));
+    if (res.ok) return res.json();
+    // 키가 들어 있으므로 주소는 로그에 남기지 않음
+    if (i >= 1 || [400, 401, 403, 429].includes(res.status)) { const e = new Error('HTTP ' + res.status); e.fatal = [401, 403, 429].includes(res.status); throw e; }
+    await new Promise(r => setTimeout(r, 2000));
+  }
+}
+
+async function fromTravelpayouts(r) {
+  const months = [...new Set([today.slice(0, 7), addDays(today.slice(0, 8) + '01', 32).slice(0, 7)])];
+  const found = [];
+  for (const m of months) {
+    const j = await getJson(TP_URL, { origin: r.o, destination: r.d, departure_at: m, return_at: m, one_way: 'false', direct: 'true', sorting: 'price', currency: 'krw', cy: 'krw', market: 'kr', limit: '100', token: TP });
+    if ((j.currency || 'krw').toLowerCase() !== 'krw') throw new Error('원화가 아닌 응답: ' + j.currency);
+    for (const t of j.data || []) {
+      const dep = (t.departure_at || '').slice(0, 10), ret = (t.return_at || '').slice(0, 10), n = daysBetween(dep, ret);
+      // 도시 단위로 섞여 올 수 있어 공항까지 맞는 직항 1~4박만 사용
+      if (t.origin_airport !== r.o || t.destination_airport !== r.d || t.transfers || t.return_transfers || !(n >= 1 && n <= 4) || dep <= today || !(t.price > 0)) continue;
+      found.push({ price: Math.round(t.price), priceBy: AIRLINE[t.airline] || t.airline, depart: dep, ret, time: (t.departure_at || '').slice(11, 16), checked: today });
+    }
+  }
+  return found.sort((a, b) => a.price - b.price)[0];
+}
+
+// 노선당 한 번 조회로 앞으로 75일 동안의 날짜별 3박4일 직항 가격을 받음
+const NIGHTS = 3, RANGE = 75;
+async function fromSerpApi(r) {
+  const j = await getJson(SERP_URL, { engine: 'google_flights_calendar', type: '1', departure_id: r.o, arrival_id: r.d, date_range_start: addDays(today, 1), date_range_end: addDays(today, RANGE), round_trip_days: NIGHTS, stops: '1', adults: '1', currency: 'KRW', gl: 'kr', hl: 'ko', api_key: SERP });
+  if (!j.prices?.length) { if (j.error) console.log('SerpApi', r.o + '-' + r.d, j.error); return undefined; }
+  const fly = s => !r.days || r.days === '?' || r.days.includes(weekday(s));
+  const cal = {};
+  for (const x of j.prices) if (x.price > 0 && daysBetween(x.outbound_date, x.return_date) === NIGHTS && fly(x.outbound_date) && fly(x.return_date)) cal[x.outbound_date] = x.price;
+  const best = Object.keys(cal).sort().sort((a, b) => cal[a] - cal[b])[0];
+  if (!best) return undefined;
+  const all = [...r.al, ...(r.al2 || [])];
+  // 이 조회는 항공사를 알려 주지 않으므로 한 항공사만 다니는 노선만 이름을 적음
+  return { price: cal[best], priceBy: all.length === 1 ? all[0] : null, depart: best, ret: addDays(best, NIGHTS), nights: NIGHTS, cal, checked: today };
+}
+
+async function collect(name, fn, prev) {
+  const out = {}; let fail = 0, next = 0, stop = null;
+  await Promise.all([1, 2, 3].map(async () => {
+    while (next < routes.length && !stop) {
+      const r = routes[next++], id = r.o + '-' + r.d;
+      try { const p = await fn(r); if (p) out[id] = p; }
+      catch (e) { fail++; console.error(name, id, e.message); if (prev[id]) out[id] = prev[id]; if (e.fatal) stop = e; }
+    }
+  }));
+  if (stop) { console.error(name + ': 키 오류 또는 한도 초과로 중단'); for (const k in prev) out[k] ??= prev[k]; }
+  console.log(`${name}: ${Object.keys(out).length}/${routes.length}개 노선, 실패 ${fail}`);
+  return { out, ok: !stop && fail < routes.length / 2 };
+}
+
+if (!TP && !SERP) { console.log('API 키가 없어 가격을 건너뜁니다.'); process.exit(0); }
+const next = { serpAt: old.serpAt, tp: old.tp || {}, serp: old.serp || {} };
+let failed = false;
+if (TP) { const r = await collect('Travelpayouts', fromTravelpayouts, next.tp); next.tp = r.out; failed ||= !r.ok; }
+if (SERP) {
+  // 무료 한도(월 250회) 안에 머물도록 7일에 한 번만: 43개 노선 × 최대 5회 = 215회
+  if (next.serpAt && daysBetween(next.serpAt, today) < 7) console.log('SerpApi: 마지막 조회 ' + next.serpAt + ', 이번엔 건너뜀');
+  else { const r = await collect('SerpApi', fromSerpApi, next.serp); next.serp = r.out; next.serpAt = today; failed ||= !r.ok; }
+}
+// 출발일이 지난 가격은 버리고, 날짜별 가격은 남은 날짜로 최저가를 다시 고름
+for (const k of ['tp', 'serp']) for (const id in next[k]) {
+  const p = next[k][id];
+  if (p.cal) {
+    for (const d in p.cal) if (d <= today) delete p.cal[d];
+    const best = Object.keys(p.cal).sort().sort((a, b) => p.cal[a] - p.cal[b])[0];
+    if (best) { p.price = p.cal[best]; p.depart = best; p.ret = addDays(best, p.nights); }
+  }
+  if (p.depart <= today) delete next[k][id];
+}
+const sorted = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1));
+next.tp = sorted(next.tp); next.serp = sorted(next.serp);
+fs.writeFileSync(new URL('prices.js', ROOT), '/* 자동 생성 파일 — 직접 고치지 마세요 (scripts/update-prices.mjs) */\nwindow.FLIGHT_PRICES = ' + JSON.stringify(next, null, 1).replace(/"cal": \{[^}]*\}/g, m => m.replace(/\s+/g, '')) + ';\n');
+if (failed) process.exitCode = 1;
